@@ -1,0 +1,15 @@
+КАК ПОЛУЧИТЬ APK ЧЕРЕЗ GITHUB С ТЕЛЕФОНА
+
+1. Распакуй этот ZIP.
+2. В своём репозитории GitHub открой Add file -> Upload files.
+3. Загрузи содержимое папки проекта, сохраняя структуру папок, включая .github/workflows/build-apk.yml.
+   Если мобильный GitHub не показывает скрытую папку .github, создай workflow вручную:
+   Add file -> Create new file
+   Имя: .github/workflows/build-apk.yml
+   Содержимое возьми из одноимённого файла в ZIP.
+4. Нажми Commit changes.
+5. Открой вкладку Actions -> Build Android APK.
+6. Дождись зелёной галочки. Открой завершённый запуск, найди Artifacts и скачай FC-Transfer-Manager-27-APK.
+7. Распакуй скачанный архив и установи app-debug.apk. Android может попросить разрешить установку из этого источника.
+
+Это сборка debug APK для личной установки. Это не подписанный релиз Google Play.
