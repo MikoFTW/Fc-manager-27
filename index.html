@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#17243a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FC Transfer Manager 27</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101827;color:#f4f7fb;font:15px Arial,sans-serif}
+header{padding:18px;background:#17243a;position:sticky;top:0;z-index:2;border-bottom:1px solid #30415c}
+h1{font-size:22px;margin:0 0 5px}small{color:#aebbd0}
+nav{display:flex;gap:7px;overflow:auto;padding:10px;background:#111d30;position:sticky;top:72px;z-index:2}
+button,select,input{font:inherit;border:1px solid #42536e;border-radius:9px;padding:10px;background:#1b2a40;color:#fff}
+button{background:#2463eb;border:0;font-weight:bold;cursor:pointer}button.secondary{background:#35465f}
+nav button{white-space:nowrap;padding:9px 12px}.active{background:#3477ff}
+main{padding:14px;max-width:1000px;margin:auto}.panel{background:#17243a;border:1px solid #30415c;border-radius:13px;padding:14px;margin:12px 0}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1;min-width:130px}
+input,select{width:100%;margin:4px 0 10px}label{display:block;color:#bdc9da;font-size:13px}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:9px 6px;border-bottom:1px solid #34445d}th{color:#aebbd0}
+.tablewrap{overflow:auto}.muted{color:#aebbd0}.pill{display:inline-block;background:#253b5c;padding:4px 8px;border-radius:20px;font-size:12px}
+h2{font-size:18px;margin:4px 0 12px}.notice{background:#26364d;padding:10px;border-radius:9px;color:#d3e0f2}
+.hidden{display:none}.danger{background:#a63b45}
+</style>
+</head>
+<body>
+<header><h1>⚽ FC Transfer Manager 27</h1><small>Менеджер трансферов • 15 лиг • сохранение на устройстве</small></header>
+<nav id="nav"></nav><main id="app"></main>
+<script>
+const leagues=["Англия — Premier League","Испания — La Liga","Италия — Serie A","Германия — Bundesliga","Франция — Ligue 1","Португалия — Primeira Liga","Нидерланды — Eredivisie","Турция — Süper Lig","Бельгия — Pro League","Саудовская Аравия — Pro League","США — MLS","Бразилия — Série A","Аргентина — Primera División","Шотландия — Premiership","Россия — Премьер-лига"];
+const clubsByLeague=[
+["Arsenal","Liverpool","Manchester City","Chelsea","Manchester United"],
+["Real Madrid","Barcelona","Atlético Madrid","Sevilla","Real Sociedad"],
+["Inter","Milan","Juventus","Napoli","Roma"],
+["Bayern München","Borussia Dortmund","RB Leipzig","Bayer Leverkusen","Eintracht Frankfurt"],
+["PSG","Marseille","Monaco","Lyon","Lille"],
+["Benfica","Porto","Sporting CP","Braga","Vitória SC"],
+["Ajax","PSV","Feyenoord","AZ","Twente"],
+["Galatasaray","Fenerbahçe","Beşiktaş","Trabzonspor","Başakşehir"],
+["Club Brugge","Anderlecht","Genk","Union SG","Gent"],
+["Al-Hilal","Al-Nassr","Al-Ittihad","Al-Ahli","Al-Shabab"],
+["Inter Miami","LAFC","LA Galaxy","Seattle Sounders","New York City FC"],
+["Flamengo","Palmeiras","Corinthians","São Paulo","Santos"],
+["River Plate","Boca Juniors","Racing Club","Independiente","San Lorenzo"],
+["Celtic","Rangers","Hearts","Aberdeen","Hibernian"],
+["Zenit","Spartak Moscow","CSKA Moscow","Dynamo Moscow","Lokomotiv Moscow"]
+];
+let db={clubs:[],players:[],matches:[],tab:"Клубы"};
+try{db=JSON.parse(localStorage.getItem("fctm27")||"null")||db}catch(e){}
+function save(){localStorage.setItem("fctm27",JSON.stringify(db))}
+if(!db.clubs.length){leagues.forEach((l,i)=>clubsByLeague[i].forEach(c=>db.clubs.push({name:c,league:l,budget:100})));save()}
+else {leagues.forEach((l,i)=>clubsByLeague[i].forEach(c=>{if(!db.clubs.some(x=>x.name===c))db.clubs.push({name:c,league:l,budget:100})}));save()}
+const nav=["Клубы","Игроки","Трансферы","Матчи","Таблицы","Статистика","Импорт CSV"];
+function el(id){return document.getElementById(id)}
+function opts(arr){return arr.map(x=>`<option>${x}</option>`).join("")}
+function clubOpts(){return opts(db.clubs.map(c=>c.name))}
+function render(){
+el("nav").innerHTML=nav.map(t=>`<button class="${db.tab===t?'active':''}" onclick="tab('${t}')">${t}</button>`).join("");
+let a="";
+if(db.tab==="Клубы")a=`<section class="panel"><h2>Клубы и бюджеты</h2><div class="tablewrap"><table><tr><th>Клуб</th><th>Лига</th><th>Бюджет</th><th>Игроков</th></tr>${db.clubs.map(c=>`<tr><td>${c.name}</td><td>${c.league}</td><td>${c.budget} млн €</td><td>${db.players.filter(p=>p.club===c.name).length}</td></tr>`).join("")}</table></div></section><section class="panel"><h2>Добавить клуб</h2><label>Название</label><input id="cn"><label>Лига</label><select id="cl">${opts(leagues)}</select><label>Бюджет (млн €)</label><input id="cb" type="number" value="100"><button onclick="addClub()">Добавить</button></section>`;
+if(db.tab==="Игроки")a=`<section class="panel"><h2>Все игроки (${db.players.length})</h2><input id="search" placeholder="Поиск игрока или клуба" oninput="filterPlayers()"><div class="tablewrap"><table id="ptable"><tr><th>Игрок</th><th>Клуб</th><th>Позиция</th><th>FC рейтинг</th><th>Цена</th></tr>${playerRows(db.players)}</table></div></section><section class="panel"><h2>Добавить игрока</h2><label>Имя</label><input id="pn"><div class="row"><div><label>Клуб</label><select id="pc">${clubOpts()}</select></div><div><label>Позиция</label><select id="pp">${opts(["ВРТ","ЦЗ","ПЗ","ЛЗ","ЦОП","ЦП","ЦАП","ПВ","ЛВ","НАП"])}</select></div></div><div class="row"><div><label>Рейтинг FC</label><input id="pr" type="number" min="1" max="99" value="75"></div><div><label>Стоимость Transfermarkt (млн €)</label><input id="pv" type="number" min="0" value="10"></div></div><button onclick="addPlayer()">Добавить игрока</button></section>`;
+if(db.tab==="Трансферы")a=`<section class="panel"><h2>Оформить трансфер</h2><label>Игрок</label><select id="tp">${opts(db.players.map(p=>p.name+" — "+p.club))}</select><div class="row"><div><label>Новый клуб</label><select id="td">${clubOpts()}</select></div><div><label>Сумма (млн €)</label><input id="tf" type="number" min="0" value="20"></div></div><button onclick="transfer()">Подтвердить трансфер</button></section><section class="panel"><h2>История трансферов</h2>${db.transfers?.length?db.transfers.slice().reverse().map(t=>`<p>${t.player}: ${t.from} → ${t.to} — ${t.fee} млн €</p>`).join(""):"<p class='muted'>Трансферов пока нет.</p>"}</section>`;
+if(db.tab==="Матчи")a=`<section class="panel"><h2>Симуляция матча по рейтингам</h2><div class="row"><div><label>Команда 1</label><select id="m1">${clubOpts()}</select></div><div><label>Команда 2</label><select id="m2">${clubOpts()}</select></div></div><button onclick="play()">Сыграть матч</button><p class="notice">Результат рассчитывается по среднему рейтингу состава, без случайного выбора. Для точности добавь игроков с рейтингами.</p></section><section class="panel"><h2>Результаты</h2>${db.matches.slice().reverse().map(m=>`<p>${m.a} ${m.ga}:${m.gb} ${m.b}</p>`).join("")||"Матчей пока нет."}</section>`;
+if(db.tab==="Таблицы")a=`<section class="panel"><h2>Таблицы лиг</h2><label>Лига</label><select id="leagueSel" onchange="showTable()">${opts(leagues)}</select><div id="leagueTable"></div></section>`;
+if(db.tab==="Статистика")a=`<section class="panel"><h2>Бомбардиры</h2>${statRows("goals")}</section><section class="panel"><h2>Ассистенты</h2>${statRows("assists")}</section><section class="panel"><h2>Золотой мяч</h2><p class="muted">Очки: гол × 2 + ассист</p>${db.players.slice().sort((x,y)=>(y.goals*2+y.assists)-(x.goals*2+x.assists)).slice(0,10).map((p,i)=>`<p>${i+1}. ${p.name} — ${(p.goals||0)*2+(p.assists||0)} очков</p>`).join("")}</section><section class="panel"><h2>Обновить статистику игрока</h2><label>Игрок</label><select id="sp">${opts(db.players.map(p=>p.name))}</select><div class="row"><div><label>Голы</label><input id="sg" type="number" value="0"></div><div><label>Ассисты</label><input id="sa" type="number" value="0"></div></div><button onclick="updateStats()">Сохранить статистику</button></section>`;
+if(db.tab==="Импорт CSV")a=`<section class="panel"><h2>Импорт базы игроков</h2><p>Загрузи CSV-файл с колонками: <b>name,club,league,position,rating,value</b>. Клубы должны совпадать с названиями в приложении.</p><input type="file" id="csv" accept=".csv,text/csv"><button onclick="importCSV()">Импортировать игроков</button><p class="muted">В приложении есть 15 лиг и 75 клубов-заготовок. Реальные составы автоматически не загружены — их нужно добавить вручную или импортировать из CSV.</p><button class="secondary" onclick="downloadTemplate()">Скачать шаблон CSV</button></section>`;
+el("app").innerHTML=a;
+if(db.tab==="Таблицы")showTable();
+}
+function tab(t){db.tab=t;render()}
+function playerRows(ps){return ps.map(p=>`<tr><td>${p.name}</td><td>${p.club}</td><td>${p.position}</td><td>${p.rating}</td><td>${p.value} млн €</td></tr>`).join("")}
+function addClub(){let n=el("cn").value.trim();if(!n)return;db.clubs.push({name:n,league:el("cl").value,budget:+el("cb").value||0});save();render()}
+function addPlayer(){let name=el("pn").value.trim();if(!name)return;db.players.push({name,club:el("pc").value,position:el("pp").value,rating:+el("pr").value||50,value:+el("pv").value||0,goals:0,assists:0});save();render()}
+function filterPlayers(){let q=el("search").value.toLowerCase();el("ptable").innerHTML='<tr><th>Игрок</th><th>Клуб</th><th>Позиция</th><th>FC рейтинг</th><th>Цена</th></tr>'+playerRows(db.players.filter(p=>(p.name+" "+p.club).toLowerCase().includes(q)))}
+function transfer(){let [name,old]=el("tp").value.split(" — "),p=db.players.find(x=>x.name===name&&x.club===old),to=el("td").value,fee=+el("tf").value,from=db.clubs.find(c=>c.name===old),dest=db.clubs.find(c=>c.name===to);if(!p||!dest||old===to)return alert("Выбери другого игрока и клуб");if(from)from.budget+=fee;if(dest.budget<fee)return alert("Недостаточно бюджета у клуба");dest.budget-=fee;p.club=to;db.transfers=db.transfers||[];db.transfers.push({player:name,from:old,to,fee});save();render()}
+function avg(c){let ps=db.players.filter(p=>p.club===c);return ps.length?ps.reduce((s,p)=>s+p.rating,0)/ps.length:50}
+function play(){let a=el("m1").value,b=el("m2").value;if(a===b)return alert("Выбери разные клубы");let ra=avg(a),rb=avg(b),diff=ra-rb,ga=Math.max(0,Math.round(1.2+diff/18)),gb=Math.max(0,Math.round(1.2-diff/18));if(ra===rb){ga=1;gb=1}db.matches.push({a,b,ga,gb});save();render()}
+function showTable(){let l=el("leagueSel").value,cs=db.clubs.filter(c=>c.league===l).map(c=>({name:c.name,pts:0,gf:0,ga:0}));db.matches.forEach(m=>{let x=cs.find(c=>c.name===m.a),y=cs.find(c=>c.name===m.b);if(!x||!y)return;x.gf+=m.ga;x.ga+=m.gb;y.gf+=m.gb;y.ga+=m.ga;if(m.ga>m.gb)x.pts+=3;else if(m.ga<m.gb)y.pts+=3;else{x.pts++;y.pts++}});cs.sort((x,y)=>y.pts-x.pts||(y.gf-y.ga)-(x.gf-x.ga));el("leagueTable").innerHTML='<div class="tablewrap"><table><tr><th>#</th><th>Клуб</th><th>О</th><th>ЗМ</th><th>ПМ</th></tr>'+cs.map((c,i)=>`<tr><td>${i+1}</td><td>${c.name}</td><td>${c.pts}</td><td>${c.gf}</td><td>${c.ga}</td></tr>`).join("")+'</table></div>'}
+function statRows(k){return db.players.slice().sort((a,b)=>(b[k]||0)-(a[k]||0)).slice(0,20).map((p,i)=>`<p>${i+1}. ${p.name} (${p.club}) — ${p[k]||0}</p>`).join("")||"<p>Пока нет данных.</p>"}
+function updateStats(){let p=db.players.find(x=>x.name===el("sp").value);if(p){p.goals=+el("sg").value;p.assists=+el("sa").value;save();render()}}
+function downloadTemplate(){let blob=new Blob(["name,club,league,position,rating,value\nExample Player,Arsenal,Англия — Premier League,НАП,80,25\n"],{type:"text/csv"}),u=URL.createObjectURL(blob),a=document.createElement("a");a.href=u;a.download="players_template.csv";a.click();URL.revokeObjectURL(u)}
+function importCSV(){let f=el("csv").files[0];if(!f)return alert("Сначала выбери CSV-файл");let r=new FileReader();r.onload=()=>{let lines=r.result.split(/\r?\n/).slice(1),count=0;lines.forEach(line=>{let v=line.split(",");if(v.length<6)return;let [name,club,league,position,rating,value]=v.map(x=>x.trim());if(name&&club){db.players.push({name,club,league,position,rating:+rating||50,value:+value||0,goals:0,assists:0});count++}});save();alert("Импортировано игроков: "+count);render()};r.readAsText(f)}
+render();
+</script>
+<script>
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+}
+</script>
+</body></html>
